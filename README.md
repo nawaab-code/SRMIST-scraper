@@ -10,6 +10,9 @@ It is the second college in [Better University](https://github.com/Nawaab-Labs/u
 plan to support more colleges. The first is
 [msrit-scraper](https://github.com/nawaab-code/MSRIT-scraper) for MSRIT.
 
+**Portal:** the [student login](https://sp.srmist.edu.in/srmiststudentportal/students/loginManager/youLogin.jsp)
+on the [SRMIST site](https://www.srmist.edu.in).
+
 > **Status: just started.** There is no code yet and nothing here can be
 > installed or run. This README describes what the project is for and the
 > rules it will follow, so the work has a shared starting point.
@@ -32,8 +35,6 @@ plan to support more colleges. The first is
 
 - Reading anyone's records but your own. No scraping other students, staff or
   public directories.
-- Getting around bot detection or CAPTCHAs. If the portal asks a person to
-  prove they are one, the scraper hands that step to the student.
 - Storing credentials, cookies or any student data. Results go to the caller;
   nothing is kept.
 
