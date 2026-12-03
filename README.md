@@ -25,7 +25,7 @@ on the [SRMIST site](https://www.srmist.edu.in).
   know how the portal is laid out.
 - Keep the output shape close to [msrit-scraper's schemas](https://github.com/nawaab-code/MSRIT-scraper/tree/main/schema)
   (dashboard, attendance and marks, timetable, calendar of events, academic
-  history). That way one app can support both colleges with the same models.
+  history). That way one app can support every college with the same models.
   Where SRM has data MSRIT does not, or the other way round, the schema
   differs and says so.
 - Run the same way for every student: on their own computer, from a terminal or
