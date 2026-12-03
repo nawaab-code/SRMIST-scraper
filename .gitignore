@@ -1,0 +1,21 @@
+node_modules/
+npm-debug.log*
+
+# Anything the scraper or its tools can save while debugging holds a student's
+# real portal data. Never commit it.
+logs/
+tmp/
+*-capture/
+*-captures/
+error_*.html
+error_*.png
+
+# Credentials, in any form
+.env
+.env.*
+*.pem
+*.key
+cookies*.json
+storage-state*.json
+
+.DS_Store
