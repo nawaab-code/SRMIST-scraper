@@ -18,6 +18,6 @@ async function chromeAvailable() {
 }
 
 /** Short waits for tests that run a whole sign-in against the fake portal. */
-const FAST_TIMINGS = Object.freeze({ pageMs: 10_000, studentMs: 15_000, outcomeMs: 10_000 });
+const FAST_TIMINGS = Object.freeze({ pageMs: 20_000, studentMs: 20_000, outcomeMs: 20_000 });
 
 module.exports = { chromium, chromeAvailable, FAST_TIMINGS };

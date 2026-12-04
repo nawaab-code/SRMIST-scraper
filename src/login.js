@@ -42,6 +42,37 @@ const sel = {
 
 const isLoginPost = (request) => request.method() === 'POST' && new URL(request.url()).pathname === LOGIN_ACTION_PATH;
 
+/** Resolves with `promise`'s value, or with `fallback` after `ms`. The timer never keeps the process alive. */
+function within(promise, ms, fallback) {
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); timer.unref?.(); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Watches for the sign-in post and for the page that loads after it. The
+ * listeners are installed before anything can be submitted, so a fast reply
+ * cannot slip past between "the post started" and "start waiting".
+ * @returns {{ posted: Promise<import('playwright-core').Request>, landed: Promise<void> }}
+ */
+function watchSignInAttempt(page) {
+  let posted = false;
+  let onPosted;
+  let onLanded;
+  const result = {
+    posted: new Promise((resolve) => { onPosted = resolve; }),
+    landed: new Promise((resolve) => { onLanded = resolve; }),
+  };
+  page.on('request', (request) => {
+    if (!posted && isLoginPost(request)) {
+      posted = true;
+      onPosted(request);
+    }
+  });
+  page.on('load', () => { if (posted) onLanded(); });
+  return result;
+}
+
 /**
  * Opens the sign-in page and waits until the real captcha image is showing.
  * The page loads the captcha with a script and shows it from a `blob:` URL. If
@@ -102,17 +133,16 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
   page.on('response', (res) => {
     if (res.request().isNavigationRequest() && res.frame() === page.mainFrame() && !(res.status() >= 300 && res.status() < 400)) landing.status = res.status();
   });
+  const attempt = watchSignInAttempt(page);
   await openLoginPage(page, loginUrl, timings);
 
   await fillField(page, sel.username, credentials.netid);
   await fillField(page, sel.password, credentials.password);
 
-  // The next form post to the servlet is the sign-in attempt.
-  const nextAttempt = (timeout) => page.waitForRequest(isLoginPost, { timeout }).catch(() => null);
-  let attempted;
+  let waitMs;
 
   if (captcha === 'browser') {
-    attempted = nextAttempt(timings.studentMs);
+    waitMs = timings.studentMs;
     await page.focus(sel.captcha);
   } else if (typeof captcha === 'function') {
     let answer;
@@ -123,26 +153,18 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
     }
     if (typeof answer !== 'string' || answer.trim() === '') throw new CaptchaUnansweredError();
     await fillField(page, sel.captcha, answer.trim());
-    attempted = nextAttempt(timings.outcomeMs);
+    waitMs = timings.outcomeMs;
     await page.click(sel.submit);
   } else {
     throw new TypeError("captcha must be 'browser' or a function that returns the captcha text.");
   }
 
-  const request = await attempted;
+  // The post is a normal form post: the browser navigates to wherever the portal sends it. Read the outcome
+  // from that page once it has loaded, not from the sign-in page that is still showing until then.
+  const request = await within(attempt.posted, waitMs, null);
   if (!request) throw new CaptchaUnansweredError('The sign-in form was never submitted.');
-
-  // The post is a normal form post: the browser navigates to wherever the portal sends it. Wait for that
-  // page's `load` (registered now, before the reply can arrive) so the outcome is read from the new page,
-  // not from the sign-in page that is still showing.
-  const landed = page.waitForEvent('load', { timeout: timings.outcomeMs });
-  landed.catch(() => {});
-  try {
-    await request.response();
-    await landed;
-  } catch (err) {
-    throw asPortalError(err);
-  }
+  const loaded = await within(attempt.landed.then(() => true), timings.outcomeMs, false);
+  if (!loaded) throw asPortalError(Object.assign(new Error('The portal did not answer the sign-in in time.'), { name: 'TimeoutError' }));
   if (landing.status === 429) throw new RateLimitedError();
 
   const hasSignInForm = (await page.locator(sel.form).count()) > 0 && (await page.locator(sel.password).count()) > 0;
