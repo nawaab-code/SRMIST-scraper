@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/academic-history.schema.json",
+  "title": "Academic history: results by semester",
+  "description": "DRAFT, UNVERIFIED: written before anyone signed in. ACADEMIC data: a student's own past results, semester by semester, with the grade point averages. Closed on purpose, and nothing here names a student. Whether the portal shows results, and in what form, is not known.",
+  "x-status": "draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["terms", "cgpa"],
+  "properties": {
+    "cgpa": { "$ref": "common.schema.json#/$defs/score" },
+    "terms": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["semester", "sgpa", "courses"],
+        "properties": {
+          "semester": { "$ref": "common.schema.json#/$defs/term" },
+          "label": {
+            "description": "The portal's own name for the term, for example the exam session.",
+            "$ref": "common.schema.json#/$defs/nullableText"
+          },
+          "sgpa": { "$ref": "common.schema.json#/$defs/score" },
+          "courses": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["course_code", "title", "grade"],
+              "properties": {
+                "course_code": { "$ref": "common.schema.json#/$defs/nullableText" },
+                "title": { "$ref": "common.schema.json#/$defs/title" },
+                "credits": { "$ref": "common.schema.json#/$defs/score" },
+                "grade": { "$ref": "common.schema.json#/$defs/nullableText" },
+                "grade_point": { "$ref": "common.schema.json#/$defs/score" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
