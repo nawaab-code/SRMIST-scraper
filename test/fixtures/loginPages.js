@@ -18,9 +18,10 @@ const random = () => Math.random().toString(16).slice(2, 8);
  * @param {boolean} [options.noCaptcha] Leave out the captcha input and image.
  * @param {string} [options.method]
  * @param {string} [options.error] Text for an error banner.
+ * @param {string} [options.alertText] Show a JavaScript alert with this text when the page loads.
  */
 function loginPage({
-  action = '/srmiststudentportal/LoginServlet', decoyCaptcha = false, extraField = null, noCaptcha = false, method = 'post', error = null,
+  action = '/srmiststudentportal/LoginServlet', decoyCaptcha = false, extraField = null, noCaptcha = false, method = 'post', error = null, alertText = null,
 } = {}) {
   const decoyName = `ph_${random()}`;
   const tokenName = `dtoken_${random()}`;
@@ -47,6 +48,7 @@ ${error ? `<div class="error">${error}</div>` : ''}
   <input type="hidden" name="secureToken" value="fake-secure-token">
 </form>
 <script>
+  ${alertText ? `alert(${JSON.stringify(alertText)});` : ''}
   var keys = 0;
   document.addEventListener('keydown', function () { keys += 1; });
   var img = document.getElementById('secure_captcha');

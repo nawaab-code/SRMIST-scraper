@@ -137,6 +137,12 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
     chain.push({ status: res.status(), path: new URL(res.url()).pathname });
     if (!(res.status() >= 300 && res.status() < 400)) landing.status = res.status();
   });
+  // A JavaScript alert is dismissed, which is what Playwright does when nobody is listening. Only the text is kept, for diagnostics.
+  const dialogs = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message().slice(0, 300));
+    dialog.dismiss().catch(() => {});
+  });
   const attempt = watchSignInAttempt(page);
   await openLoginPage(page, loginUrl, timings);
 
@@ -173,7 +179,7 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
 
   const hasSignInForm = (await page.locator(sel.form).count()) > 0 && (await page.locator(sel.password).count()) > 0;
   const outcome = classifyLoginOutcome({ url: page.url(), status: landing.status, hasSignInForm });
-  if (onDiagnostics) await reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm });
+  if (onDiagnostics) await reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm, dialogs });
   if (outcome === 'rejected') throw new PortalAuthError();
   if (outcome === 'unexpected') throw new PortalCompatibilityError('The portal answered the sign-in with an error page.');
 }
@@ -184,18 +190,35 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
  * strings, status codes, the page title and whether the form and a captcha are
  * showing. The page's visible text is included **only** when the sign-in form
  * is showing again (a rejected page holds no student data); a page that might
- * be signed in contributes no text beyond its title. Never includes the
+ * be signed in contributes no text beyond its title, and only a count of any
+ * JavaScript alerts. Only text the browser shows is read, not hidden markup. Never includes the
  * NetID, password, captcha answer or cookies.
  */
-async function reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm }) {
+async function reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm, dialogs }) {
   try {
     const details = await page.evaluate((formSelector) => {
       const form = document.querySelector(formSelector);
-      const clone = document.body ? document.body.cloneNode(true) : null;
-      if (clone) clone.querySelectorAll('form, script, style, noscript').forEach((node) => node.remove());
+      const flat = (text) => text.replace(/\s+/g, ' ').trim();
+      // Text the browser actually shows: hidden elements (the portal keeps a closed dialog in the page) are left out.
+      const visible = (root, skipForms) => {
+        const parts = [];
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) { parts.push(node.textContent); return; }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName.toLowerCase();
+          if (['script', 'style', 'noscript', 'input', 'textarea', 'select', 'option'].includes(tag)) return;
+          if (skipForms && tag === 'form') return;
+          const style = getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden') return;
+          node.childNodes.forEach(walk);
+        };
+        walk(root);
+        return flat(parts.join(' '));
+      };
       return {
         title: document.title.slice(0, 120),
-        outside_form_text: clone ? clone.innerText.replace(/\s+/g, ' ').trim().slice(0, 300) : '',
+        outside_form_text: visible(document.body, true).slice(0, 1500),
+        form_text: form ? visible(form, false).slice(0, 600) : '',
         captcha_image_present: Boolean(document.querySelector('img[id*="captcha" i]')),
         form_present: Boolean(form),
       };
@@ -208,6 +231,8 @@ async function reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignI
       form_present: hasSignInForm,
       captcha_image_present: details.captcha_image_present,
       page_text: hasSignInForm ? details.outside_form_text : null,
+      form_text: hasSignInForm ? details.form_text : null,
+      dialogs: hasSignInForm ? dialogs : dialogs.length,
     });
   } catch {
     // Diagnostics must never change the sign-in's result.
