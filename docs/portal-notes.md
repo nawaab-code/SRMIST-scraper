@@ -169,6 +169,15 @@ confirmed:
   in `src/loginOutcome.js` wrongly counts as a rejection;
 - the captcha or a token expires before the submit.
 
+The owner reports the NetID, password and captcha were all right. The portal
+answered the post with `200` at `/srmiststudentportal/LoginServlet` (no
+redirect), showing the form again with a fresh captcha and the text "Invalid
+credentials", and no JavaScript alert. That rules out the second and third
+causes above and a script error. It does not separate a rejected automated
+browser from a rejected value, since the message does not say which. `login
+--manual-entry` exists to split these: the student types all three fields in
+the same Chrome, so the only difference left is that the browser is automated.
+
 ## What is not known
 
 Everything that needs a real sign-in to see:

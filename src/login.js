@@ -120,13 +120,16 @@ const fillField = (page, selector, value) => page.fill(selector, value);
 /**
  * @param {import('playwright-core').Page} page A page on a fresh context.
  * @param {object} options
- * @param {{ netid: string, password: string }} options.credentials Already validated.
+ * @param {{ netid: string, password: string } | null} options.credentials Already validated. Not used when `manualEntry` is set.
  * @param {'browser' | ((png: Buffer) => Promise<string> | string)} options.captcha
  * @param {string} options.loginUrl
  * @param {Partial<typeof DEFAULT_TIMINGS>} [options.timings]
+ * @param {boolean} [options.manualEntry] The program types nothing: the student types the NetID, password and
+ *   captcha in the window and presses Login. Only with `captcha: 'browser'`. For finding out whether the portal
+ *   treats the program's own typing differently from a person's.
  * @returns {Promise<void>} resolves once the portal accepted the sign-in
  */
-async function signIn(page, { credentials, captcha, loginUrl, timings: timingOverrides, onDiagnostics }) {
+async function signIn(page, { credentials, captcha, loginUrl, timings: timingOverrides, onDiagnostics, manualEntry = false }) {
   const timings = { ...DEFAULT_TIMINGS, ...timingOverrides };
   // The status of the page now showing: the last main-frame document response, after any redirects.
   const landing = { status: null };
@@ -146,14 +149,17 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
   const attempt = watchSignInAttempt(page);
   await openLoginPage(page, loginUrl, timings);
 
-  await fillField(page, sel.username, credentials.netid);
-  await fillField(page, sel.password, credentials.password);
+  if (manualEntry && captcha !== 'browser') throw new TypeError("manualEntry needs captcha: 'browser', because the student types everything in the window.");
+  if (!manualEntry) {
+    await fillField(page, sel.username, credentials.netid);
+    await fillField(page, sel.password, credentials.password);
+  }
 
   let waitMs;
 
   if (captcha === 'browser') {
     waitMs = timings.studentMs;
-    await page.focus(sel.captcha);
+    await page.focus(manualEntry ? sel.username : sel.captcha);
   } else if (typeof captcha === 'function') {
     let answer;
     try {

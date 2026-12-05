@@ -172,6 +172,35 @@ test('browser mode: the student types the captcha and presses Login in the windo
   }
 });
 
+test('manual entry: the program types nothing and the student fills all three fields', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  portal = await startFakePortal();
+  const browser = await launchBrowser({ headless: true });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const attempt = signIn(page, { credentials: null, captcha: 'browser', manualEntry: true, loginUrl: `${portal.baseUrl}${LOGIN}`, timings: FAST_TIMINGS });
+    await page.waitForFunction(() => document.activeElement && document.activeElement.name === 'username');
+    assert.equal(await page.inputValue('input[name="username"]'), '', 'nothing was typed for the student');
+    assert.equal(await page.inputValue('input[name="password"]'), '');
+    await page.keyboard.type(FAKE_NETID);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(FAKE_PASSWORD);
+    await page.focus('input[name="captcha"]');
+    await page.keyboard.type(FAKE_CAPTCHA);
+    await page.keyboard.press('Enter');
+    await attempt;
+    assert.match(page.url(), /home\.jsp$/);
+    assert.equal(portal.posts[0].telemetry.keys, FAKE_NETID.length + FAKE_PASSWORD.length + FAKE_CAPTCHA.length + 2, 'every character was a real key press by the "student"');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('manual entry needs the window: a captcha function is refused before a browser starts', async () => {
+  await assert.rejects(createSession({ manualEntry: true, captcha: async () => 'x', headless: true }), TypeError);
+  await assert.rejects(createSession({ manualEntry: true, headless: true }), TypeError);
+});
+
 test('browser mode: nobody answering is captcha_unanswered, not a hang', async (t) => {
   if (skipWithoutChrome(t)) return;
   portal = await startFakePortal();

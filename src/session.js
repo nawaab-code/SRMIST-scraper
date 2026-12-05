@@ -48,6 +48,7 @@ class Session {
  * @param {'browser' | ((png: Buffer) => Promise<string> | string)} [options.captcha]
  *   `'browser'` (default): the student types the captcha in the visible Chrome window and presses Login.
  *   A function: receives a PNG of the captcha and returns its text.
+ * @param {boolean} [options.manualEntry] Type nothing: the student enters the NetID, password and captcha in the window. `credentials` is then not needed. Needs `captcha: 'browser'`.
  * @param {boolean} [options.headless] Hide the window. Not allowed with `captcha: 'browser'`.
  * @param {string} [options.portalUrl] Origin of the portal. Tests point this at a local server; callers should not.
  * @param {object} [options.timings] See `DEFAULT_TIMINGS` in `login.js`.
@@ -56,8 +57,9 @@ class Session {
  * @returns {Promise<Session>}
  * @throws {ScraperError} see `errors.js`. The browser is closed first.
  */
-async function createSession({ credentials, captcha = 'browser', headless = false, portalUrl, timings, browserType, launchOverrides, onDiagnostics } = {}) {
-  const valid = validateCredentials(credentials);
+async function createSession({ credentials, captcha = 'browser', headless = false, portalUrl, timings, browserType, launchOverrides, onDiagnostics, manualEntry = false } = {}) {
+  if (manualEntry && captcha !== 'browser') throw new TypeError("manualEntry needs captcha: 'browser', because the student types everything in the window.");
+  const valid = manualEntry ? null : validateCredentials(credentials);
   if (captcha === 'browser' && headless) throw new TypeError("captcha: 'browser' needs a visible window; pass a captcha function to run headless.");
   const portal = resolvePortal(portalUrl);
 
@@ -66,7 +68,7 @@ async function createSession({ credentials, captcha = 'browser', headless = fals
     const context = await browser.newContext();
     await restrictToOrigin(context, portal.origin);
     const page = await context.newPage();
-    await signIn(page, { credentials: valid, captcha, loginUrl: portal.loginUrl, timings, onDiagnostics });
+    await signIn(page, { credentials: valid, captcha, loginUrl: portal.loginUrl, timings, onDiagnostics, manualEntry });
     return new Session({ browser, context, page, origin: portal.origin });
   } catch (err) {
     await browser.close().catch(() => {});

@@ -21,7 +21,7 @@ student portal. Early draft: only the sign-in is built.
 
 Usage:
   srmist-scrape check
-  srmist-scrape login  [--captcha browser|prompt] [--show-browser] [--diagnose]
+  srmist-scrape login  [--captcha browser|prompt] [--show-browser] [--diagnose] [--manual-entry]
   srmist-scrape scrape [--stage <name>[,<name>...]] [--captcha browser|prompt] [--show-browser] [--pretty]
 
 Commands:
@@ -43,6 +43,10 @@ The sign-in page has a captcha. You answer it, the program never does:
                       sign-in form is showing again and, only then, the page's
                       own text (an error message). Never your NetID, password,
                       captcha answer or cookies, and no text from a signed-in page.
+--manual-entry         (login only) The program types nothing: you type your NetID,
+                      password and the captcha in the Chrome window and press Login.
+                      No credentials are read by the program. For finding out whether
+                      the portal treats the program's typing differently from yours.
 Needs Google Chrome installed. Requests are not disguised: the portal can see
 that an automated browser is signing in.
 
@@ -58,7 +62,7 @@ Exit codes:
 `;
 
 function parseArgs(argv) {
-  const out = { command: null, stages: null, pretty: false, help: false, version: false, captcha: 'browser', showBrowser: false, diagnose: false };
+  const out = { command: null, stages: null, pretty: false, help: false, version: false, captcha: 'browser', showBrowser: false, diagnose: false, manualEntry: false };
   const stageList = (value) => value.split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -67,6 +71,7 @@ function parseArgs(argv) {
     else if (arg === '--pretty') out.pretty = true;
     else if (arg === '--show-browser') out.showBrowser = true;
     else if (arg === '--diagnose') out.diagnose = true;
+    else if (arg === '--manual-entry') out.manualEntry = true;
     else if (arg === '--stage') {
       i += 1;
       if (i >= argv.length) return { error: '--stage needs a value' };
@@ -124,6 +129,10 @@ async function main(argv, env = {}) {
       return EXIT.USAGE;
     }
   }
+  if (args.manualEntry && (args.command !== 'login' || args.captcha !== 'browser')) {
+    stderr.write('srmist-scrape: --manual-entry works only with the login command and the default --captcha browser.\n');
+    return EXIT.USAGE;
+  }
   if (args.captcha === 'prompt' && args.command !== 'check' && !stdin.isTTY) {
     stderr.write('srmist-scrape: --captcha prompt needs a terminal, because the captcha text is typed there.\n');
     return EXIT.USAGE;
@@ -145,6 +154,7 @@ async function main(argv, env = {}) {
       portalUrl: env.portalUrl,
       timings: env.timings,
       browserType: env.browserType,
+      manualEntry: args.manualEntry,
       onDiagnostics: args.diagnose ? (info) => { stderr.write(`diagnostics: ${JSON.stringify(info)}\n`); } : undefined,
     };
 
@@ -158,7 +168,8 @@ async function main(argv, env = {}) {
       return exitCodeForResult(result);
     }
 
-    const credentials = await readCredentials({ stdin, stderr });
+    // With --manual-entry the student types everything in the window, so nothing is read here.
+    const credentials = args.manualEntry ? undefined : await readCredentials({ stdin, stderr });
     const opened = await lib.createSession({ ...session, credentials });
     await opened.close();
     json({ ok: true }, args.pretty);

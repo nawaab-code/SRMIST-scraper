@@ -110,6 +110,14 @@ browser after the submit (redirect statuses and paths, the page title, and the
 portal's own error text when the form comes back). It never prints your NetID,
 password or captcha answer, or any text from a signed-in page.
 
+If it still fails and you are sure everything was typed right, try
+`node bin/srmist-scrape.js login --manual-entry --diagnose`. The program then
+types nothing and reads no credentials: you type the NetID, password and captcha
+yourself in the Chrome window it opens and press Login. If that works but the
+normal run does not, the portal is reacting to how the program fills the
+fields; if it fails the same way, it is reacting to the automated browser
+itself. Either result is a finding to report, not something to code around.
+
 Exit codes and options are in `node bin/srmist-scrape.js --help`.
 
 ### As a library
