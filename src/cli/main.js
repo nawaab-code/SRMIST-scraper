@@ -21,7 +21,7 @@ student portal. Early draft: only the sign-in is built.
 
 Usage:
   srmist-scrape check
-  srmist-scrape login  [--captcha browser|prompt] [--show-browser]
+  srmist-scrape login  [--captcha browser|prompt] [--show-browser] [--diagnose]
   srmist-scrape scrape [--stage <name>[,<name>...]] [--captcha browser|prompt] [--show-browser] [--pretty]
 
 Commands:
@@ -38,6 +38,11 @@ The sign-in page has a captcha. You answer it, the program never does:
   --captcha prompt    The captcha picture is saved to a private temporary folder
                       and you type its text in the terminal. Chrome stays
                       hidden unless you add --show-browser. Needs a terminal.
+--diagnose            After the sign-in is submitted, print to stderr where it
+                      landed: redirect statuses and paths, page title, whether the
+                      sign-in form is showing again and, only then, the page's
+                      own text (an error message). Never your NetID, password,
+                      captcha answer or cookies, and no text from a signed-in page.
 Needs Google Chrome installed. Requests are not disguised: the portal can see
 that an automated browser is signing in.
 
@@ -53,7 +58,7 @@ Exit codes:
 `;
 
 function parseArgs(argv) {
-  const out = { command: null, stages: null, pretty: false, help: false, version: false, captcha: 'browser', showBrowser: false };
+  const out = { command: null, stages: null, pretty: false, help: false, version: false, captcha: 'browser', showBrowser: false, diagnose: false };
   const stageList = (value) => value.split(',').map((s) => s.trim()).filter(Boolean);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -61,6 +66,7 @@ function parseArgs(argv) {
     else if (arg === '--version' || arg === '-v') out.version = true;
     else if (arg === '--pretty') out.pretty = true;
     else if (arg === '--show-browser') out.showBrowser = true;
+    else if (arg === '--diagnose') out.diagnose = true;
     else if (arg === '--stage') {
       i += 1;
       if (i >= argv.length) return { error: '--stage needs a value' };
@@ -139,6 +145,7 @@ async function main(argv, env = {}) {
       portalUrl: env.portalUrl,
       timings: env.timings,
       browserType: env.browserType,
+      onDiagnostics: args.diagnose ? (info) => { stderr.write(`diagnostics: ${JSON.stringify(info)}\n`); } : undefined,
     };
 
     if (args.command === 'scrape') {

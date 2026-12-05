@@ -126,12 +126,16 @@ const fillField = (page, selector, value) => page.fill(selector, value);
  * @param {Partial<typeof DEFAULT_TIMINGS>} [options.timings]
  * @returns {Promise<void>} resolves once the portal accepted the sign-in
  */
-async function signIn(page, { credentials, captcha, loginUrl, timings: timingOverrides }) {
+async function signIn(page, { credentials, captcha, loginUrl, timings: timingOverrides, onDiagnostics }) {
   const timings = { ...DEFAULT_TIMINGS, ...timingOverrides };
   // The status of the page now showing: the last main-frame document response, after any redirects.
   const landing = { status: null };
+  // Every main-frame document response in order, redirects included, as status and path only (no query string).
+  const chain = [];
   page.on('response', (res) => {
-    if (res.request().isNavigationRequest() && res.frame() === page.mainFrame() && !(res.status() >= 300 && res.status() < 400)) landing.status = res.status();
+    if (!res.request().isNavigationRequest() || res.frame() !== page.mainFrame()) return;
+    chain.push({ status: res.status(), path: new URL(res.url()).pathname });
+    if (!(res.status() >= 300 && res.status() < 400)) landing.status = res.status();
   });
   const attempt = watchSignInAttempt(page);
   await openLoginPage(page, loginUrl, timings);
@@ -169,8 +173,45 @@ async function signIn(page, { credentials, captcha, loginUrl, timings: timingOve
 
   const hasSignInForm = (await page.locator(sel.form).count()) > 0 && (await page.locator(sel.password).count()) > 0;
   const outcome = classifyLoginOutcome({ url: page.url(), status: landing.status, hasSignInForm });
+  if (onDiagnostics) await reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm });
   if (outcome === 'rejected') throw new PortalAuthError();
   if (outcome === 'unexpected') throw new PortalCompatibilityError('The portal answered the sign-in with an error page.');
+}
+
+/**
+ * Hands a caller who asked for diagnostics a description of where the post
+ * landed, to find out what the portal does. Structure only: paths without query
+ * strings, status codes, the page title and whether the form and a captcha are
+ * showing. The page's visible text is included **only** when the sign-in form
+ * is showing again (a rejected page holds no student data); a page that might
+ * be signed in contributes no text beyond its title. Never includes the
+ * NetID, password, captcha answer or cookies.
+ */
+async function reportDiagnostics(page, { onDiagnostics, outcome, chain, hasSignInForm }) {
+  try {
+    const details = await page.evaluate((formSelector) => {
+      const form = document.querySelector(formSelector);
+      const clone = document.body ? document.body.cloneNode(true) : null;
+      if (clone) clone.querySelectorAll('form, script, style, noscript').forEach((node) => node.remove());
+      return {
+        title: document.title.slice(0, 120),
+        outside_form_text: clone ? clone.innerText.replace(/\s+/g, ' ').trim().slice(0, 300) : '',
+        captcha_image_present: Boolean(document.querySelector('img[id*="captcha" i]')),
+        form_present: Boolean(form),
+      };
+    }, sel.form);
+    await onDiagnostics({
+      classified_as: outcome,
+      landed_path: new URL(page.url()).pathname,
+      chain,
+      title: details.title,
+      form_present: hasSignInForm,
+      captcha_image_present: details.captcha_image_present,
+      page_text: hasSignInForm ? details.outside_form_text : null,
+    });
+  } catch {
+    // Diagnostics must never change the sign-in's result.
+  }
 }
 
 module.exports = { signIn, openLoginPage, DEFAULT_TIMINGS, selectors: sel };

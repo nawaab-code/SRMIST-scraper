@@ -64,6 +64,38 @@ test('a rejected sign-in is auth_failed, is not retried, and names no secret', a
   assert.equal(portal.posts.length, 1);
 });
 
+test('diagnostics describe where a rejected post landed, with the page text, and never a secret', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const reports = [];
+  await assert.rejects(open({ captcha: answerWith('wrong1'), onDiagnostics: (info) => reports.push(info) }), { code: 'auth_failed' });
+  assert.equal(reports.length, 1);
+  const [report] = reports;
+  assert.equal(report.classified_as, 'rejected');
+  assert.deepEqual(report.chain.map((c) => c.status), [200, 200], 'the sign-in page, then the page the post answered with');
+  assert.equal(report.form_present, true);
+  assert.equal(report.captcha_image_present, true);
+  assert.match(report.page_text, /Invalid login/);
+  const text = JSON.stringify(report);
+  for (const secret of [FAKE_PASSWORD, FAKE_NETID, 'wrong1']) assert.ok(!text.includes(secret), 'no secret in diagnostics');
+});
+
+test('diagnostics for a sign-in that worked show the redirect chain but none of the page text', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const reports = [];
+  const session = await open({ onDiagnostics: (info) => reports.push(info) });
+  await session.close();
+  assert.equal(reports[0].classified_as, 'signed_in');
+  assert.deepEqual(reports[0].chain.map((c) => c.status), [200, 302, 200]);
+  assert.equal(reports[0].page_text, null);
+  assert.ok(reports[0].chain.every((c) => !c.path.includes('?')));
+});
+
+test('a diagnostics callback that throws cannot change the result', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const session = await open({ onDiagnostics: () => { throw new Error('nope'); } });
+  await session.close();
+});
+
 test('a wrong password is rejected the same way', async (t) => {
   if (skipWithoutChrome(t)) return;
   await assert.rejects(open({ credentials: credentials({ password: 'a-different-password' }) }), { code: 'auth_failed' });

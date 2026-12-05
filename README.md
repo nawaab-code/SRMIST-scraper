@@ -105,6 +105,11 @@ Login. Credentials come from a terminal prompt or from stdin as
 On success it prints `{"ok":true}` and closes the browser, which discards
 everything.
 
+If it reports `auth_failed`, add `--diagnose` to see where the portal sent the
+browser after the submit (redirect statuses and paths, the page title, and the
+portal's own error text when the form comes back). It never prints your NetID,
+password or captcha answer, or any text from a signed-in page.
+
 Exit codes and options are in `node bin/srmist-scrape.js --help`.
 
 ### As a library

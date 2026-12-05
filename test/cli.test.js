@@ -27,6 +27,8 @@ function harness({ stdinText = JSON.stringify({ netid: 'ab1234', password: PASSW
 test('parseArgs reads commands, stages and options, and refuses the rest', () => {
   assert.deepEqual(parseArgs(['scrape', '--stage', 'dashboard,academics', '--stage=calendar', '--pretty']).stages, ['dashboard', 'academics', 'calendar']);
   assert.equal(parseArgs(['login']).captcha, 'browser');
+  assert.equal(parseArgs(['login']).diagnose, false);
+  assert.equal(parseArgs(['login', '--diagnose']).diagnose, true);
   assert.equal(parseArgs(['login', '--captcha=prompt', '--show-browser']).showBrowser, true);
   for (const bad of [['--bogus'], ['login', 'extra'], ['scrape', '--stage'], ['login', '--captcha'], ['login', '--captcha', 'solve']]) assert.ok(parseArgs(bad).error, bad.join(' '));
 });
@@ -47,6 +49,18 @@ test('the help says the captcha is the student\'s to answer and names every exit
   assert.match(HELP, /You answer it, the program never does/);
   assert.match(HELP, /srmist-scrape/);
   for (const code of Object.values(EXIT)) assert.match(HELP, new RegExp(`\\b${code}\\b`));
+});
+
+test('--diagnose sends the library a callback that prints to stderr, and is off otherwise', async () => {
+  let seen;
+  const make = () => ({ createSession: async (options) => { seen = options; return { close: async () => {} }; } });
+  const off = harness({ lib: make() });
+  await main(['login'], off.env);
+  assert.equal(seen.onDiagnostics, undefined);
+  const on = harness({ lib: make() });
+  await main(['login', '--diagnose'], on.env);
+  seen.onDiagnostics({ classified_as: 'rejected' });
+  assert.match(on.err.join(''), /^diagnostics: \{"classified_as":"rejected"\}\n$/);
 });
 
 test('check prints the page summary as JSON and sends no credentials', async () => {

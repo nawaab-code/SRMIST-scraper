@@ -154,6 +154,21 @@ The scraper's classification of the sign-in's result (`src/loginOutcome.js`):
 This is a guess at what any form post can do, and the last rule is its weak
 spot: an error page with no form would count as success.
 
+## First attempts with a real account (2026-12-05)
+
+The account owner ran `srmist-scrape login` on their own machine, typing the
+captcha themselves in the visible Chrome window. It ended in `auth_failed`
+(the form was classified as rejected) on every attempt, while a sign-in from
+Safari with the same account works. Details of what the portal answered are not
+yet known; `login --diagnose` was added to record them. Possible causes, none
+confirmed:
+
+- the server rejects the automated browser (`navigator.webdriver`, the user
+  agent, or missing input events), and answers the same way as a wrong password;
+- the success page lands on the servlet's own address, which the outcome rule
+  in `src/loginOutcome.js` wrongly counts as a rejection;
+- the captcha or a token expires before the submit.
+
 ## What is not known
 
 Everything that needs a real sign-in to see:
