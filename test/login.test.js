@@ -64,6 +64,54 @@ test('a rejected sign-in is auth_failed, is not retried, and names no secret', a
   assert.equal(portal.posts.length, 1);
 });
 
+test('diagnostics describe where a rejected post landed, with the page text, and never a secret', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const reports = [];
+  await assert.rejects(open({ captcha: answerWith('wrong1'), onDiagnostics: (info) => reports.push(info) }), { code: 'auth_failed' });
+  assert.equal(reports.length, 1);
+  const [report] = reports;
+  assert.equal(report.classified_as, 'rejected');
+  assert.deepEqual(report.chain.map((c) => c.status), [200, 200], 'the sign-in page, then the page the post answered with');
+  assert.equal(report.form_present, true);
+  assert.equal(report.captcha_image_present, true);
+  assert.match(report.page_text, /Invalid login/);
+  assert.equal(typeof report.form_text, 'string');
+  assert.deepEqual(report.dialogs, []);
+  const text = JSON.stringify(report);
+  for (const secret of [FAKE_PASSWORD, FAKE_NETID, 'wrong1']) assert.ok(!text.includes(secret), 'no secret in diagnostics');
+});
+
+test('a JavaScript alert is dismissed as before and its text reaches the diagnostics of a rejection only', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const reports = [];
+  await assert.rejects(open({ captcha: answerWith('wrong1'), onDiagnostics: (info) => reports.push(info) }, { page: { alertText: 'Made-up alert text' } }), { code: 'auth_failed' });
+  assert.deepEqual(reports[0].dialogs.slice(0, 1), ['Made-up alert text']);
+  await portal.close();
+  const good = [];
+  const session = await open({ onDiagnostics: (info) => good.push(info) }, { page: { alertText: 'Made-up alert text' } });
+  await session.close();
+  assert.equal(good[0].dialogs, 1, 'a count only');
+  assert.ok(!JSON.stringify(good[0]).includes('Made-up alert text'));
+});
+
+test('diagnostics for a sign-in that worked show the redirect chain but none of the page text', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const reports = [];
+  const session = await open({ onDiagnostics: (info) => reports.push(info) });
+  await session.close();
+  assert.equal(reports[0].classified_as, 'signed_in');
+  assert.deepEqual(reports[0].chain.map((c) => c.status), [200, 302, 200]);
+  assert.equal(reports[0].page_text, null);
+  assert.equal(reports[0].dialogs, 0, 'only a count of alerts, no text, when the form is gone');
+  assert.ok(reports[0].chain.every((c) => !c.path.includes('?')));
+});
+
+test('a diagnostics callback that throws cannot change the result', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  const session = await open({ onDiagnostics: () => { throw new Error('nope'); } });
+  await session.close();
+});
+
 test('a wrong password is rejected the same way', async (t) => {
   if (skipWithoutChrome(t)) return;
   await assert.rejects(open({ credentials: credentials({ password: 'a-different-password' }) }), { code: 'auth_failed' });
@@ -122,6 +170,35 @@ test('browser mode: the student types the captcha and presses Login in the windo
   } finally {
     await browser.close();
   }
+});
+
+test('manual entry: the program types nothing and the student fills all three fields', async (t) => {
+  if (skipWithoutChrome(t)) return;
+  portal = await startFakePortal();
+  const browser = await launchBrowser({ headless: true });
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const attempt = signIn(page, { credentials: null, captcha: 'browser', manualEntry: true, loginUrl: `${portal.baseUrl}${LOGIN}`, timings: FAST_TIMINGS });
+    await page.waitForFunction(() => document.activeElement && document.activeElement.name === 'username');
+    assert.equal(await page.inputValue('input[name="username"]'), '', 'nothing was typed for the student');
+    assert.equal(await page.inputValue('input[name="password"]'), '');
+    await page.keyboard.type(FAKE_NETID);
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(FAKE_PASSWORD);
+    await page.focus('input[name="captcha"]');
+    await page.keyboard.type(FAKE_CAPTCHA);
+    await page.keyboard.press('Enter');
+    await attempt;
+    assert.match(page.url(), /home\.jsp$/);
+    assert.equal(portal.posts[0].telemetry.keys, FAKE_NETID.length + FAKE_PASSWORD.length + FAKE_CAPTCHA.length + 2, 'every character was a real key press by the "student"');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('manual entry needs the window: a captcha function is refused before a browser starts', async () => {
+  await assert.rejects(createSession({ manualEntry: true, captcha: async () => 'x', headless: true }), TypeError);
+  await assert.rejects(createSession({ manualEntry: true, headless: true }), TypeError);
 });
 
 test('browser mode: nobody answering is captcha_unanswered, not a hang', async (t) => {

@@ -27,6 +27,8 @@ function harness({ stdinText = JSON.stringify({ netid: 'ab1234', password: PASSW
 test('parseArgs reads commands, stages and options, and refuses the rest', () => {
   assert.deepEqual(parseArgs(['scrape', '--stage', 'dashboard,academics', '--stage=calendar', '--pretty']).stages, ['dashboard', 'academics', 'calendar']);
   assert.equal(parseArgs(['login']).captcha, 'browser');
+  assert.equal(parseArgs(['login']).diagnose, false);
+  assert.equal(parseArgs(['login', '--diagnose']).diagnose, true);
   assert.equal(parseArgs(['login', '--captcha=prompt', '--show-browser']).showBrowser, true);
   for (const bad of [['--bogus'], ['login', 'extra'], ['scrape', '--stage'], ['login', '--captcha'], ['login', '--captcha', 'solve']]) assert.ok(parseArgs(bad).error, bad.join(' '));
 });
@@ -49,6 +51,18 @@ test('the help says the captcha is the student\'s to answer and names every exit
   for (const code of Object.values(EXIT)) assert.match(HELP, new RegExp(`\\b${code}\\b`));
 });
 
+test('--diagnose sends the library a callback that prints to stderr, and is off otherwise', async () => {
+  let seen;
+  const make = () => ({ createSession: async (options) => { seen = options; return { close: async () => {} }; } });
+  const off = harness({ lib: make() });
+  await main(['login'], off.env);
+  assert.equal(seen.onDiagnostics, undefined);
+  const on = harness({ lib: make() });
+  await main(['login', '--diagnose'], on.env);
+  seen.onDiagnostics({ classified_as: 'rejected' });
+  assert.match(on.err.join(''), /^diagnostics: \{"classified_as":"rejected"\}\n$/);
+});
+
 test('check prints the page summary as JSON and sends no credentials', async () => {
   const h = harness({ stdinText: 'must not be read', lib: { checkLoginPage: async () => ({ ok: true }) } });
   assert.equal(await main(['check'], h.env), EXIT.OK);
@@ -66,6 +80,19 @@ test('login passes the credentials and a browser-mode captcha to the library, th
   assert.equal(closed, true);
   assert.equal(h.out.join(''), '{"ok":true}\n');
   assert.ok(!h.text().includes(PASSWORD));
+});
+
+test('--manual-entry reads no credentials and asks the library to type nothing; it is for login in the window only', async () => {
+  let seen;
+  const h = harness({ lib: { createSession: async (options) => { seen = options; return { close: async () => {} }; } } });
+  assert.equal(await main(['login', '--manual-entry'], h.env), EXIT.OK);
+  assert.equal(seen.manualEntry, true);
+  assert.equal(seen.credentials, undefined);
+  assert.equal(seen.captcha, 'browser');
+  for (const bad of [['scrape', '--manual-entry'], ['check', '--manual-entry'], ['login', '--manual-entry', '--captcha', 'prompt']]) {
+    const g = harness({ isTTY: true });
+    assert.equal(await main(bad, g.env), EXIT.USAGE, bad.join(' '));
+  }
 });
 
 test('prompt mode needs a terminal, and --show-browser means nothing without it', async () => {
