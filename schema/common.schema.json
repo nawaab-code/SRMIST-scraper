@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/common.schema.json",
+  "title": "Shared definitions",
+  "description": "DRAFT. Building blocks the other schemas $ref. Not a data set itself.",
+  "x-status": "draft",
+  "$defs": {
+    "plainDate": {
+      "description": "A calendar date, YYYY-MM-DD.",
+      "type": "string",
+      "format": "date"
+    },
+    "timeOfDay": {
+      "description": "24-hour HH:MM, zero padded.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "nullableText": {
+      "description": "Text the portal may leave blank. Blank is null, never an empty string.",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "title": {
+      "description": "A non-empty display name of a course, event or similar.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "term": {
+      "description": "Semester number within the programme, 1 or more. Null when the portal does not say.",
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 12
+    },
+    "score": {
+      "description": "A mark, credit, hour count or grade point as a number. Null when the portal shows none, or shows text such as AB.",
+      "type": ["number", "null"],
+      "minimum": 0
+    }
+  }
+}

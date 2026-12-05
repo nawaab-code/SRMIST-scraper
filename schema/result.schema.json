@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/result.schema.json",
+  "title": "Scrape result",
+  "description": "DRAFT. The one document a scrape returns. Every data set is optional because a run reads only the stages asked for, and one stage failing does not discard the others: a failure shows up in `errors`, and that data set is absent. Identity data (`dashboard`) and academic data (`academics`, `academic_history`) are separate keys so a consumer can validate only the part it accepts.",
+  "x-status": "draft",
+  "type": "object",
+  "required": ["schema_version", "errors"],
+  "properties": {
+    "schema_version": {
+      "description": "0 while every schema is a draft. Becomes 1 when the schemas have been checked against the real portal.",
+      "const": 0
+    },
+    "dashboard": { "$ref": "dashboard.schema.json" },
+    "academics": { "$ref": "academics.schema.json" },
+    "timetable": { "$ref": "timetable.schema.json" },
+    "calendar": { "$ref": "calendar.schema.json" },
+    "academic_history": { "$ref": "academic-history.schema.json" },
+    "errors": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/error" }
+    }
+  },
+  "$defs": {
+    "error": {
+      "type": "object",
+      "required": ["stage", "code", "message"],
+      "properties": {
+        "stage": {
+          "enum": ["login", "dashboard", "academics", "timetable", "calendar", "academic_history"]
+        },
+        "code": {
+          "description": "Stable and machine readable, lower snake case. Not an enum, so a new code is not a breaking change. Codes in use: invalid_credentials, auth_failed, captcha_unanswered, portal_changed, portal_unreachable, portal_challenge, rate_limited, browser_unavailable, reader_not_implemented, unknown.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "description": "For a developer's log. Never user-facing copy, and never carries portal text, credentials, cookies or a captcha answer.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

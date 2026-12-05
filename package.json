@@ -1,0 +1,55 @@
+{
+  "name": "srmist-scraper",
+  "version": "0.0.1",
+  "description": "Read a student's own records from the SRM Institute of Science and Technology student portal with their own credentials. Early draft: only the sign-in is built.",
+  "license": "PolyForm-Strict-1.0.0",
+  "author": "Nawaab Labs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nawaab-code/SRMIST-scraper.git"
+  },
+  "homepage": "https://github.com/nawaab-code/SRMIST-scraper#readme",
+  "bugs": {
+    "url": "https://github.com/nawaab-code/SRMIST-scraper/issues"
+  },
+  "keywords": [
+    "scraper",
+    "playwright",
+    "student-records",
+    "srmist"
+  ],
+  "private": true,
+  "type": "commonjs",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./errors": "./src/errors.js",
+    "./schema/*.json": "./schema/*.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "srmist-scrape": "bin/srmist-scrape.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "schema/",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --test && node bin/srmist-scrape.js --help"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

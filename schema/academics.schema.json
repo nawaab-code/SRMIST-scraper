@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/academics.schema.json",
+  "title": "Academics: attendance and marks per course",
+  "description": "DRAFT, UNVERIFIED: written before anyone signed in. ACADEMIC data: a student's own attendance and internal marks, per course. Closed on purpose: every object sets additionalProperties false so a consumer can refuse unknown fields, and nothing here names a student. A course is named by its code. A missing `attendance` or `marks` means that part was not read; an empty `tests` array means it was read and is empty.",
+  "x-status": "draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["courses"],
+  "properties": {
+    "courses": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_code"],
+        "properties": {
+          "course_code": { "$ref": "common.schema.json#/$defs/title" },
+          "title": { "$ref": "common.schema.json#/$defs/nullableText" },
+          "kind": {
+            "description": "Null when the portal does not say.",
+            "enum": ["theory", "practical", "other", null]
+          },
+          "attendance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["hours_conducted", "hours_absent", "percentage"],
+            "properties": {
+              "hours_conducted": { "type": ["integer", "null"], "minimum": 0 },
+              "hours_absent": { "type": ["integer", "null"], "minimum": 0 },
+              "percentage": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+            }
+          },
+          "marks": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tests"],
+            "properties": {
+              "tests": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["component", "obtained", "maximum"],
+                  "properties": {
+                    "component": {
+                      "description": "The portal's own name for the assessment, for example a class test or assignment.",
+                      "$ref": "common.schema.json#/$defs/title"
+                    },
+                    "obtained": { "$ref": "common.schema.json#/$defs/score" },
+                    "maximum": { "$ref": "common.schema.json#/$defs/score" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

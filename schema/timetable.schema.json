@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/timetable.schema.json",
+  "title": "Timetable: the schedule",
+  "description": "DRAFT, UNVERIFIED: written before anyone signed in. A timetable as a list of days that each hold timed slots. A day is named by a weekday, by a day order, or both: the university may run its timetable on numbered day orders that do not match weekdays, which is a guess until someone signs in. Whether the portal publishes a timetable at all, and whether it is per student or per class, is not known.",
+  "x-status": "draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["days"],
+  "properties": {
+    "days": {
+      "type": "array",
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slots"],
+        "anyOf": [
+          { "required": ["day"], "properties": { "day": {} } },
+          { "required": ["day_order"], "properties": { "day_order": {} } }
+        ],
+        "properties": {
+          "day": { "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] },
+          "day_order": { "type": "integer", "minimum": 1, "maximum": 7 },
+          "slots": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["start", "end", "title"],
+              "properties": {
+                "start": { "$ref": "common.schema.json#/$defs/timeOfDay" },
+                "end": { "$ref": "common.schema.json#/$defs/timeOfDay" },
+                "title": { "$ref": "common.schema.json#/$defs/title" },
+                "course_code": { "$ref": "common.schema.json#/$defs/nullableText" },
+                "kind": {
+                  "description": "Null when the portal does not say.",
+                  "enum": ["lecture", "tutorial", "practical", "other", null]
+                },
+                "room": { "$ref": "common.schema.json#/$defs/nullableText" },
+                "faculty": { "$ref": "common.schema.json#/$defs/nullableText" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

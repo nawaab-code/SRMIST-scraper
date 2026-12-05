@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/calendar.schema.json",
+  "title": "Calendar of events",
+  "description": "DRAFT, UNVERIFIED: written before anyone signed in. The university's calendar of events: term dates, holidays, examinations and the like. Shared data, the same for many students, not the student's own. Whether the portal has one is not known.",
+  "x-status": "draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["events"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "start", "end"],
+        "properties": {
+          "title": { "$ref": "common.schema.json#/$defs/title" },
+          "start": { "$ref": "common.schema.json#/$defs/plainDate" },
+          "end": {
+            "description": "Last day of the event. Equal to start for a one-day event; null when the portal gives no end.",
+            "oneOf": [{ "$ref": "common.schema.json#/$defs/plainDate" }, { "type": "null" }]
+          },
+          "day_order": {
+            "description": "The day order the calendar assigns to a working day, if it uses them. A guess.",
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 7
+          },
+          "category": { "$ref": "common.schema.json#/$defs/nullableText" },
+          "description": { "$ref": "common.schema.json#/$defs/nullableText" }
+        }
+      }
+    }
+  }
+}

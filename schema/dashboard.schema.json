@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/nawaab-code/SRMIST-scraper/main/schema/dashboard.schema.json",
+  "title": "Dashboard: the student and their courses",
+  "description": "DRAFT, UNVERIFIED: written before anyone signed in. IDENTITY data: who the student is, the programme they are in, and the courses they are registered for this semester. A consumer that does not trust a client to say who it is should not accept this from one. Which of these fields the portal really shows is not known; values it leaves blank are null.",
+  "x-status": "draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["student", "courses"],
+  "properties": {
+    "student": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/title" },
+        "registration_number": {
+          "description": "The student's university registration number, as the portal writes it. A guess that the portal shows one.",
+          "$ref": "common.schema.json#/$defs/nullableText"
+        },
+        "programme": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "department": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "semester": { "$ref": "common.schema.json#/$defs/term" },
+        "section": { "$ref": "common.schema.json#/$defs/nullableText" },
+        "batch": { "$ref": "common.schema.json#/$defs/nullableText" }
+      }
+    },
+    "courses": {
+      "description": "Courses the student is registered for. Empty between semesters is a real state, not a failure.",
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["course_code", "title"],
+        "properties": {
+          "course_code": { "$ref": "common.schema.json#/$defs/title" },
+          "title": { "$ref": "common.schema.json#/$defs/title" },
+          "credits": { "$ref": "common.schema.json#/$defs/score" },
+          "category": { "$ref": "common.schema.json#/$defs/nullableText" },
+          "faculty": { "$ref": "common.schema.json#/$defs/nullableText" }
+        }
+      }
+    }
+  }
+}
