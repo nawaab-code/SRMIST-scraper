@@ -46,7 +46,7 @@
     "check": "node --test && node bin/srmist-scrape.js --help"
   },
   "dependencies": {
-    "playwright-core": "^1.65.2"
+    "playwright-core": "^1.66.1"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
